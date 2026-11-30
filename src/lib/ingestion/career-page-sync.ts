@@ -35,6 +35,7 @@
  */
 import { getSupabaseAdminClient, isSupabaseAdminConfigured } from '@/lib/supabase/admin';
 import { normalizeOpportunity, deduplicateOpportunities } from './pipeline';
+import { resolveMinPostedAtMs, applyPostedAtFloor } from './freshness-gate';
 import { CareerPageProvider } from '@/lib/providers/career-page';
 import { WeWorkRemotelyProvider } from '@/lib/providers/weworkremotely';
 import { HimalayasProvider } from '@/lib/providers/himalayas';
@@ -140,6 +141,9 @@ export async function syncCareerPageOpportunities(
     new HimalayasProvider(),
   ];
 
+  // Resolved before any provider is called so a bad value fails the whole run closed.
+  const minPostedAtMs = resolveMinPostedAtMs();
+
   const results = await Promise.allSettled(providers.map((p) => p.fetchJobs()));
 
   const outcomes: CareerPageAcquisitionOutcome[] = [];
@@ -148,8 +152,12 @@ export async function syncCareerPageOpportunities(
   results.forEach((result, i) => {
     const sourceKey = providers[i].sourceKey;
     if (result.status === 'fulfilled') {
-      outcomes.push({ sourceKey, success: true, jobCount: result.value.length });
-      successfulRaw.set(sourceKey, result.value);
+      const { kept, dropped } = applyPostedAtFloor(result.value, minPostedAtMs);
+      if (dropped > 0) {
+        console.log(`[career-page-sync] ${sourceKey}: dropped ${dropped} of ${result.value.length} postings dated before ${new Date(minPostedAtMs!).toISOString()}.`);
+      }
+      outcomes.push({ sourceKey, success: true, jobCount: kept.length });
+      successfulRaw.set(sourceKey, kept);
     } else {
       // Provider failure: timeout, thrown error, whatever fetchJobs()
       // surfaces as a rejection. Deliberately NOT added to successfulRaw —
