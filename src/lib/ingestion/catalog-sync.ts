@@ -45,7 +45,7 @@ import {
   verifyLinkFreshness,
   createNormalizedJobKey,
 } from './pipeline';
-import { passesFreshnessGate } from './freshness-gate';
+import { passesFreshnessGate, resolveMinPostedAtMs, applyPostedAtFloor } from './freshness-gate';
 import type { LifecycleReport, SyncMode } from './catalog-sync-plan';
 import {
   TRANSLATION_STATE_COLUMNS,
@@ -176,6 +176,9 @@ async function runProviderFetches(): Promise<ProviderFetchResult> {
     new AshbyProvider(),
   ];
 
+  // Resolved before any provider is called so a bad value fails the whole run closed.
+  const minPostedAtMs = resolveMinPostedAtMs();
+
   const results = await Promise.allSettled(providers.map((p) => p.fetchJobs()));
 
   const outcomes: ProviderRunOutcome[] = [];
@@ -184,8 +187,12 @@ async function runProviderFetches(): Promise<ProviderFetchResult> {
   results.forEach((result, i) => {
     const sourceKey = providers[i].sourceKey;
     if (result.status === 'fulfilled') {
-      outcomes.push({ sourceKey, success: true, jobCount: result.value.length });
-      successfulRaw.set(sourceKey, result.value);
+      const { kept, dropped } = applyPostedAtFloor(result.value, minPostedAtMs);
+      if (dropped > 0) {
+        console.log(`[catalog-sync] ${sourceKey}: dropped ${dropped} of ${result.value.length} postings dated before ${new Date(minPostedAtMs!).toISOString()}.`);
+      }
+      outcomes.push({ sourceKey, success: true, jobCount: kept.length });
+      successfulRaw.set(sourceKey, kept);
     } else {
       // Provider failure: timeout, thrown error, whatever the provider's own
       // fetchJobs() implementation surfaces as a rejection. Deliberately NOT

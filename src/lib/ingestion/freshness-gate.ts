@@ -48,3 +48,33 @@ export function getFreshnessWindowBounds(now: number = Date.now()): { from: stri
     to: new Date(now).toISOString(),
   };
 }
+
+/**
+ * Ingestion posted-date floor. When CATALOG_SYNC_MIN_POSTED_AT is set (an ISO
+ * date such as 2026-11-29, read as UTC midnight, or a full ISO timestamp), a
+ * fetched posting dated before it never reaches the catalog. A missing or
+ * unparseable date is dropped too, never defaulted to "fresh". Unset means no
+ * floor. A value that is set but unparseable throws: failing closed beats
+ * silently ingesting old postings.
+ */
+export function resolveMinPostedAtMs(raw: string | undefined = process.env.CATALOG_SYNC_MIN_POSTED_AT): number | null {
+  const value = raw?.trim();
+  if (!value) return null;
+  const ms = Date.parse(value);
+  if (Number.isNaN(ms)) {
+    throw new Error(`CATALOG_SYNC_MIN_POSTED_AT is set to "${value}", which is not a valid ISO date. Refusing to sync without the floor.`);
+  }
+  return ms;
+}
+
+export function applyPostedAtFloor<T extends { publicationDate: string }>(
+  items: T[],
+  floorMs: number | null
+): { kept: T[]; dropped: number } {
+  if (floorMs === null) return { kept: items, dropped: 0 };
+  const kept = items.filter((item) => {
+    const posted = Date.parse(item.publicationDate);
+    return !Number.isNaN(posted) && posted >= floorMs;
+  });
+  return { kept, dropped: items.length - kept.length };
+}
