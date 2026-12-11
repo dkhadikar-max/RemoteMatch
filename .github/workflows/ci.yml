@@ -57,6 +57,7 @@ jobs:
             test/sitemap-read-retry-suite.ts
             test/translation-bounded-pass-suite.ts
             test/v2-m4-event-writer-suite.ts
+            test/paid-pro-launch-suite.ts
           )
           ran_any=false
           for f in "${suites[@]}"; do

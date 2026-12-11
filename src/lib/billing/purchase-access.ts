@@ -2,9 +2,11 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 /**
  * Admin-controlled Pro purchase access (migration 033). A user may START a
- * purchase only when BOTH the deployment-level RAZORPAY_ALLOWLIST_USER_IDS
- * (src/lib/razorpay.ts) permits them AND they hold an active row in
- * billing_purchase_access. This module is the second half.
+ * purchase only when the deployment-level RAZORPAY_ALLOWLIST_USER_IDS
+ * (src/lib/razorpay.ts) permits them AND this module does:
+ *   - by default, they must hold an active row in billing_purchase_access;
+ *   - with RAZORPAY_PURCHASES_OPEN=true (public launch), any account may buy
+ *     except one whose access an admin has revoked.
  *
  * Every function here takes the SERVICE-ROLE client: the table and the two
  * write functions are revoked from anon/authenticated, so no browser session
@@ -30,6 +32,34 @@ export async function hasActivePurchaseGrant(db: SupabaseClient, userId: string)
     return Boolean(data);
   } catch (err) {
     console.error('[purchase-access] grant lookup threw; treating as no access', (err as Error).message);
+    return false;
+  }
+}
+
+/** Only the exact word "true" opens purchases; anything else stays invite-only. */
+export function arePurchasesOpen(raw: string | undefined = process.env.RAZORPAY_PURCHASES_OPEN): boolean {
+  return raw?.trim().toLowerCase() === 'true';
+}
+
+/**
+ * The route's question. Fails CLOSED in both modes: if the lookup errors or
+ * throws we cannot tell whether the account was revoked, so nothing is sold.
+ */
+export async function mayStartPurchase(db: SupabaseClient, userId: string, open = arePurchasesOpen()): Promise<boolean> {
+  if (!open) return hasActivePurchaseGrant(db, userId);
+  try {
+    const { data, error } = await db
+      .from('billing_purchase_access')
+      .select('revoked_at')
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (error) {
+      console.error('[purchase-access] revocation lookup failed; treating as no access', error.code, error.message);
+      return false;
+    }
+    return !data?.revoked_at;
+  } catch (err) {
+    console.error('[purchase-access] revocation lookup threw; treating as no access', (err as Error).message);
     return false;
   }
 }

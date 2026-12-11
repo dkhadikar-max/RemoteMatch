@@ -199,8 +199,8 @@ async function run() {
   const at = (s: string) => subSrc.indexOf(s);
   assert(
     at('isPurchaseAllowed(purchaseAllowlist') > 0 &&
-      at('isPurchaseAllowed(purchaseAllowlist') < at('hasActivePurchaseGrant(admin, user.id)') &&
-      at('hasActivePurchaseGrant(admin, user.id)') < at('if (!isRazorpayConfigured)') &&
+      at('isPurchaseAllowed(purchaseAllowlist') < at('mayStartPurchase(admin, user.id)') &&
+      at('mayStartPurchase(admin, user.id)') < at('if (!isRazorpayConfigured)') &&
       at('if (!isRazorpayConfigured)') < at('createSubscription('),
     'subscription route: deployment allowlist → admin grant → mock branch → Razorpay, in that order'
   );

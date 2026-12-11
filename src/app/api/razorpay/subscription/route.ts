@@ -21,7 +21,7 @@ import {
 import { getAuthenticatedUser } from '@/lib/auth/get-authenticated-user';
 import { authErrorResponse } from '@/lib/auth/api-error';
 import { getSupabaseAdminClient, isSupabaseAdminConfigured } from '@/lib/supabase/admin';
-import { hasActivePurchaseGrant } from '@/lib/billing/purchase-access';
+import { mayStartPurchase } from '@/lib/billing/purchase-access';
 import {
   currencyForCountry,
   currencyForPlanId,
@@ -76,11 +76,11 @@ export async function POST(req: NextRequest) {
   }
 
   // Admin-controlled access (migration 033), required IN ADDITION to the
-  // deployment allowlist above: only a user an admin has granted may start a
-  // purchase. Also checked before the mock branch and before any Razorpay
-  // call. Fails closed — no grant, a missing table or a failed lookup all
-  // block — and gives the same generic message, so it reveals nothing.
-  if (!(await hasActivePurchaseGrant(admin, user.id))) {
+  // deployment allowlist above: an admin grant, unless RAZORPAY_PURCHASES_OPEN
+  // is true (then everyone but a revoked account). Also checked before the
+  // mock branch and before any Razorpay call. Fails closed — a missing table
+  // or a failed lookup blocks — and gives the same generic message.
+  if (!(await mayStartPurchase(admin, user.id))) {
     return NextResponse.json(
       { error: "Pro upgrades aren't available right now. Please check back soon." },
       { status: 503 }
