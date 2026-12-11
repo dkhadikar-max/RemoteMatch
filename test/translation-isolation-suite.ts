@@ -304,7 +304,7 @@ async function main() {
     skip('Supabase env incomplete');
   } else {
     const projectRef = new URL(url).hostname.split('.')[0];
-    if (projectRef !== 'xyahktsgdigutxartafb') {
+    if (projectRef !== 'ekhikyofrajxnrytviiz') {
       assert(false, 'refusing translation live suite outside the approved isolated Supabase project', projectRef);
       return finish();
     }
