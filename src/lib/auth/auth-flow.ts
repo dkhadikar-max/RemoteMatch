@@ -2,6 +2,7 @@
 
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { getOrCreateAnonymousId } from '@/lib/funnel/anonymous-id';
+import { clearLocalUserData } from '@/lib/db/local-cache';
 import { SIGNUP_ANON_ID_COOKIE } from '@/lib/auth/signup-cookie';
 
 /**
@@ -49,7 +50,10 @@ export async function signInWithGoogle(next: string): Promise<AuthFlowResult> {
 }
 
 export async function signOutCurrentSession(): Promise<void> {
-  const supabase = getSupabaseBrowserClient();
-  if (!supabase) return;
-  await supabase.auth.signOut();
+  try {
+    await getSupabaseBrowserClient()?.auth.signOut();
+  } finally {
+    // The next person on this browser must not see this profile or resume text.
+    clearLocalUserData();
+  }
 }

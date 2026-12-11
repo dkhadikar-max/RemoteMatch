@@ -6,6 +6,7 @@ import {
 } from '@/types/byn';
 import { CuratedProvider, CURATED_JOBS } from '../providers/curated';
 import { normalizeOpportunity } from '../ingestion/pipeline';
+import { LOCAL_USER_DATA_KEYS } from './local-cache';
 
 // Default demo persona for initial launch & preview
 export const DEFAULT_DEMO_PROFILE: PersonProfile = {
@@ -158,11 +159,7 @@ export function stripDemoPersonaContent(p: PersonProfile): PersonProfile {
   return out;
 }
 
-const STORAGE_KEYS = {
-  PROFILE: 'remotematch_profile',
-  SWIPES: 'remotematch_swipes',
-  APPLICATIONS: 'remotematch_applications',
-};
+const STORAGE_KEYS = LOCAL_USER_DATA_KEYS;
 
 // In-memory data store with browser localStorage synchronization
 class LocalRepository {
