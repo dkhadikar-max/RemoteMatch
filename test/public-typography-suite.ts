@@ -88,9 +88,7 @@ const publicFiles = [
   'src/app/guide/[slug]/page.tsx',
   'src/app/login/page.tsx',
   'src/app/signup/page.tsx',
-  'src/app/forgot-password/page.tsx',
-  'src/app/reset-password/page.tsx',
-  'src/components/auth/VerifyCode.tsx',
+  'src/components/auth/GoogleSignInButton.tsx',
 ];
 
 const sub12Regex = /text-\[(?:[0-9]|1[01])px\]/g;
@@ -129,14 +127,10 @@ assert(
 // ── 5. Form typography scaling ──────────────────────────────────────────────
 console.log('\n5. Authentication input and button sizes');
 
-const loginContent = read('src/app/login/page.tsx');
+const googleButton = read('src/components/auth/GoogleSignInButton.tsx');
 assert(
-  loginContent.includes('soft-input py-2.5 px-3.5 text-sm'),
-  'Login inputs use text-sm with py-2.5 px-3.5'
-);
-assert(
-  loginContent.includes('text-sm font-semibold px-3.5 py-2.5 transition-colors min-h-[44px]'),
-  'Login submit button uses text-sm font-semibold'
+  googleButton.includes('text-sm font-semibold px-3.5 py-2.5 transition-colors min-h-[44px]'),
+  'Google sign-in button uses text-sm font-semibold with a 44px touch target'
 );
 
 console.log('\n' + '='.repeat(78));

@@ -1,33 +1,15 @@
 /**
- * RemoteMatch — Auth Flow HTTP suite (email + password login, 2026-09-16 reversal)
+ * RemoteMatch — Auth Flow HTTP suite (Google sign-in only, 2026-12-11)
  * ==============================================================================
- * Supersedes the Auth Flow Change (AFC)'s passwordless-OTP-only contract per
- * explicit product direction: "login should only be email and password, no
- * otp." New contract:
- *   /signup: supabase.auth.signUp({ email, password, options:{data:{full_name}} })
- *     -> VerifyCode screen (UNCHANGED — still an emailed CODE, since an
- *        unverified inbox must never grant access) -> verifyOtp({ email,
- *        token: code, type: 'email' }) -> session established
- *   /login: supabase.auth.signInWithPassword({ email, password }) -> session
- *     established directly, no code screen at all
- *   /forgot-password + /reset-password: resetPasswordForEmail() -> a real
- *     Supabase recovery redirect (fragment-based: `#access_token=...&type=
- *     recovery`) -> RecoveryRedirect (root layout, client-side) parses the
- *     fragment, establishes the session, routes to /reset-password ->
- *     updateUser({password}) — the path for every pre-existing passwordless
- *     account (AFC-era) to get a password, and for anyone who forgets
- *     theirs. TWO rounds of live production testing (2026-09-16) were
- *     needed: the first fix (?next=recovery marker on /auth/confirm,
- *     kept as defense-in-depth) assumed a query-string-based PKCE
- *     redirect; a second live test found the REAL redirect is fragment-
- *     based, which no server route can ever see — the actual fix is
- *     RecoveryRedirect.tsx, client-side, mounted globally. See auth-flow.ts
- *     / auth/confirm/route.ts / RecoveryRedirect.tsx for the full history.
+ * Contract: "use gmail signin no otp". The app offers one way in,
+ * signInWithOAuth({ provider: 'google' }) -> /auth/callback (PKCE code
+ * exchange). No passwords, no emailed codes, no outbound auth email.
  *
- * Everything downstream of "a session exists" (onboarding boundary, routing
- * matrix, cross-user isolation, E1 no-fabricated-defaults) is UNCHANGED by
- * this reversal — those sections are preserved as-is, just now reached via
- * signUp+verifyOtp+signInWithPassword instead of signInWithOtp twice.
+ * The live portion below still creates its disposable accounts with the
+ * password grant + admin-issued codes directly against Supabase. That is test
+ * scaffolding to obtain a verified session, not a path the app offers; what it
+ * checks (onboarding boundary, routing, isolation) is independent of how the
+ * session was obtained. Google itself cannot be driven from a test.
  *
  * Run: TEST_BASE_URL=... npx tsx test/auth-flow-suite.ts
  */
@@ -82,73 +64,31 @@ async function signUpAndVerify(email: string, password: string, fullName: string
 
 async function run() {
   console.log('='.repeat(78));
-  console.log('AUTH FLOW — HTTP SUITE (EMAIL + PASSWORD LOGIN)');
+  console.log('AUTH FLOW — HTTP SUITE (GOOGLE SIGN-IN)');
   console.log('='.repeat(78));
 
   // --- §0 source checks (always) ---
-  console.log('\n0. SOURCE — password login, code-verified signup, password reset');
-  const authFlow = fs.readFileSync(path.resolve(__dirname, '../src/lib/auth/auth-flow.ts'), 'utf8');
-  assert(
-    /export async function signInWithPassword\(email: string, password: string\)/.test(authFlow) &&
-      /signInWithPassword\(\{\s*email,\s*password\s*\}\)/.test(authFlow),
-    '/login: signInWithPassword({ email, password })',
-  );
-  assert(
-    /export async function startSignupWithPassword/.test(authFlow) &&
-      /auth\.signUp\(\{\s*\n\s*email,\s*\n\s*password,/.test(authFlow),
-    '/signup: signUp({ email, password, ... }) — password set at creation time',
-  );
-  assert(/resendCode[\s\S]*?shouldCreateUser:\s*false/.test(authFlow), 'resend (signup verification only) never creates (shouldCreateUser: false)');
-  assert(/data:\s*\{\s*full_name/.test(authFlow), 'signup passes options.data.full_name (014 trigger still fed identically)');
-  assert(/verifyOtp\(\{\s*email,\s*token,\s*type:\s*'email'\s*\}\)/.test(authFlow), "verifyEmailOtp (signup verification) uses verifyOtp({ email, token, type: 'email' }) — unchanged");
-  assert(
-    /export async function requestPasswordReset/.test(authFlow) && /resetPasswordForEmail/.test(authFlow),
-    'requestPasswordReset() calls resetPasswordForEmail() — the path for every pre-existing passwordless account',
-  );
-  assert(
-    /redirectTo:\s*origin\s*\?\s*`\$\{origin\}\/auth\/confirm\?next=recovery`/.test(authFlow),
-    'requestPasswordReset() embeds ?next=recovery in redirectTo itself — a secondary/defense-in-depth signal for any query-string-based recovery link shape, kept alongside the real fix (RecoveryRedirect, checked below)',
-  );
-  assert(
-    /export async function setNewPassword/.test(authFlow) && /updateUser\(\{\s*password\s*\}\)/.test(authFlow),
-    'setNewPassword() calls updateUser({ password })',
-  );
+  console.log('\n0. SOURCE — Google is the only way in');
+  const read = (p: string) => fs.readFileSync(path.resolve(__dirname, '..', p), 'utf8');
+  const authFlow = read('src/lib/auth/auth-flow.ts');
+  assert(/signInWithOAuth\(\{\s*provider:\s*'google'/.test(authFlow), "signInWithGoogle() uses signInWithOAuth({ provider: 'google' })");
+  assert(/\/auth\/callback\?next=\$\{encodeURIComponent\(next\)\}/.test(authFlow), 'the return address is /auth/callback on the current origin, with an encoded next');
+  assert(!/signInWithPassword|signInWithOtp|verifyOtp|auth\.signUp|resetPasswordForEmail/.test(authFlow), 'no password, code or reset-email call is left in auth-flow');
 
-  const signupPage = fs.readFileSync(path.resolve(__dirname, '../src/app/signup/page.tsx'), 'utf8');
-  const loginPage = fs.readFileSync(path.resolve(__dirname, '../src/app/login/page.tsx'), 'utf8');
-  assert(/<VerifyCode/.test(signupPage), '/signup still renders <VerifyCode> (email verification unchanged)');
-  assert(!/<VerifyCode/.test(loginPage), '/login no longer renders <VerifyCode> — no OTP screen in the login path at all');
-  assert(/type="password"/.test(signupPage) && /type="password"/.test(loginPage), '/signup and /login both render a password field');
-  assert(/signInWithPassword/.test(loginPage) && !/requestSignInCode|signInWithOtp/.test(loginPage), '/login calls signInWithPassword only — no OTP call anywhere in the page');
-  assert(/Forgot password/.test(loginPage), '/login links to the forgot-password flow — the path for pre-existing passwordless accounts');
+  for (const page of ['src/app/login/page.tsx', 'src/app/signup/page.tsx', 'src/app/admin/login/page.tsx']) {
+    const src = read(page);
+    assert(/<GoogleSignInButton/.test(src), `${page} renders the Google button`);
+    assert(!/<input/.test(src), `${page} has no email, password or code field`);
+  }
+  for (const gone of ['src/app/forgot-password', 'src/app/reset-password', 'src/components/auth/VerifyCode.tsx', 'src/app/auth/confirm']) {
+    assert(!fs.existsSync(path.resolve(__dirname, '..', gone)), `${gone} is removed`);
+  }
 
-  const forgotPage = fs.readFileSync(path.resolve(__dirname, '../src/app/forgot-password/page.tsx'), 'utf8');
-  const resetPage = fs.readFileSync(path.resolve(__dirname, '../src/app/reset-password/page.tsx'), 'utf8');
-  assert(/requestPasswordReset/.test(forgotPage), '/forgot-password calls requestPasswordReset()');
-  assert(/setNewPassword/.test(resetPage) && /type="password"/.test(resetPage), '/reset-password renders a password field and calls setNewPassword()');
-
-  // THE REAL recovery fix (confirmed live 2026-09-16, second round): a
-  // server route can never see a URL fragment, so the actual detection
-  // has to be client-side, mounted globally (the fragment can land on any
-  // page — Supabase's Site URL fallback is the bare origin, not a route).
-  const recoveryRedirect = fs.readFileSync(path.resolve(__dirname, '../src/components/auth/RecoveryRedirect.tsx'), 'utf8');
-  assert(/window\.location\.hash/.test(recoveryRedirect), 'RecoveryRedirect manually parses window.location.hash — the SDK\'s own detectSessionInUrl does not auto-parse the implicit/fragment shape for a flowType:\'pkce\' client');
-  assert(/setSession\(\{\s*access_token/.test(recoveryRedirect), 'RecoveryRedirect calls setSession() directly with the tokens extracted from the fragment');
-  assert(/onAuthStateChange/.test(recoveryRedirect) && /PASSWORD_RECOVERY/.test(recoveryRedirect), 'RecoveryRedirect ALSO listens for the PASSWORD_RECOVERY auth event — defense-in-depth for a query-string (PKCE code) shape, should Supabase\'s template ever change');
-  assert(/reset-password/.test(recoveryRedirect), 'RecoveryRedirect redirects to /reset-password once a recovery session is detected');
-
-  const rootLayout = fs.readFileSync(path.resolve(__dirname, '../src/app/layout.tsx'), 'utf8');
-  assert(/<RecoveryRedirect\s*\/>/.test(rootLayout), 'RecoveryRedirect is mounted in the ROOT layout — present on every page, since the recovery fragment can land anywhere');
-
-  const verifyCode = fs.readFileSync(path.resolve(__dirname, '../src/components/auth/VerifyCode.tsx'), 'utf8');
-  assert(
-    /window\.location\.replace\('\/feed'\)/.test(verifyCode) && !/router\.push\(/.test(verifyCode),
-    'VerifyCode (signup) navigates to /feed via a full-document load on success (no router.push race — A)',
-  );
-  assert(
-    /window\.location\.replace\(sanitizeRedirectPath/.test(loginPage) && !/router\.push\(/.test(loginPage),
-    'login navigates via a full-document load on success, honoring the sanitized ?redirect= target (A)',
-  );
+  const callback = read('src/app/auth/callback/route.ts');
+  assert(/exchangeCodeForSession\(code\)/.test(callback), '/auth/callback exchanges the PKCE code');
+  assert(!/searchParams\.get\('(email|user_id|userId)'\)/.test(callback), '/auth/callback takes no identity from the URL');
+  assert(/sanitizeRedirectPath\(searchParams\.get\('next'\)\)/.test(callback), '/auth/callback sanitizes next (no open redirect)');
+  assert(/pathname !== '\/auth\/callback'/.test(read('src/middleware.ts')), 'the admin host lets /auth/callback through');
 
   // A/B — post-mutation navigation is a hard load, not a client push, so
   // middleware always sees the fresh cookie / onboarding state on a top-level
@@ -171,24 +111,6 @@ async function run() {
   assert(
     /handleSignOut[\s\S]*?window\.location\.replace\('\/login'\)/.test(settingsPage) && !/router\.push\(/.test(settingsPage),
     'sign out does a full-document load to /login (C)',
-  );
-
-  // D — friendly copy branches on the Supabase error CODE (stable).
-  assert(
-    /over_email_send_rate_limit/.test(authFlow),
-    'auth-flow maps the cooldown code (over_email_send_rate_limit) to its own message (D)',
-  );
-  assert(
-    /otp_expired/.test(authFlow) && /wrong or expired/.test(authFlow),
-    'auth-flow: signup-code wrong vs expired collapse to one honest message (Supabase returns otp_expired for both) (D)',
-  );
-  assert(
-    /invalid_credentials/.test(authFlow) && /Incorrect email or password/.test(authFlow),
-    'auth-flow: wrong password vs unknown email collapse to one honest message, naming the recovery action (D)',
-  );
-  assert(
-    /\/\^\\d\{4,12\}\$\//.test(authFlow),
-    'verifyEmailOtp (signup) rejects a malformed (non-digit) entry client-side before calling Supabase (D)',
   );
 
   // E1 — onboarding is the authoritative DB write, so it must not ship
@@ -220,19 +142,6 @@ async function run() {
   assert(
     /const canContinue =/.test(onboardingPage) && /disabled=\{!canContinue\}/.test(onboardingPage),
     'onboarding gates each stage Continue on the required field being filled (E1)',
-  );
-
-  const confirmRoute = fs.readFileSync(path.resolve(__dirname, '../src/app/auth/confirm/route.ts'), 'utf8');
-  assert(/verifyOtp\(\{\s*token_hash/.test(confirmRoute) && /exchangeCodeForSession\(code\)/.test(confirmRoute),
-    '/auth/confirm KEPT as a fallback — still handles token_hash + code');
-  assert(!/verifyOtp\([^)]*email/.test(confirmRoute), '/auth/confirm never passes an email to verifyOtp');
-  assert(
-    /isRecoveryFlow\s*\|\|\s*type === 'recovery'[\s\S]*?\/reset-password/.test(confirmRoute),
-    "/auth/confirm routes to /reset-password (not /feed or /onboarding) on the ?next=recovery marker, with type='recovery' only as a secondary check",
-  );
-  assert(
-    /searchParams\.get\('next'\)\s*===\s*'recovery'/.test(confirmRoute),
-    "/auth/confirm reads its OWN ?next=recovery marker rather than depending solely on Supabase's own type param",
   );
 
   // anonymous session rejected regardless of infra
@@ -365,14 +274,12 @@ async function run() {
     );
     assert(getC.minSalary === null, '  ...min_salary null');
 
-    // --- 7. /auth/confirm fallback intact ---
-    console.log('\n7. /auth/confirm FALLBACK (unchanged) + recovery routing');
-    assert(isRedirectTo(await fetch(`${BASE_URL}/auth/confirm`, { redirect: 'manual' }), '/login?verified=error'),
-      'no material -> /login?verified=error');
-    assert(isRedirectTo(await fetch(`${BASE_URL}/auth/confirm?token_hash=nope&type=magiclink`, { redirect: 'manual' }), '/login?verified=error'),
-      'bad token_hash -> /login?verified=error');
-    assert(isRedirectTo(await fetch(`${BASE_URL}/auth/confirm?code=nope`, { redirect: 'manual' }), '/login?verified=error'),
-      'bad code -> /login?verified=error');
+    // --- 7. /auth/callback rejects anything but a real code ---
+    console.log('\n7. /auth/callback failure paths');
+    assert(isRedirectTo(await fetch(`${BASE_URL}/auth/callback`, { redirect: 'manual' }), 'error=signin'),
+      'no code -> /login?...error=signin');
+    assert(isRedirectTo(await fetch(`${BASE_URL}/auth/callback?code=nope`, { redirect: 'manual' }), 'error=signin'),
+      'bad code -> /login?...error=signin');
 
     // --- 8. cross-user isolation (RPC scoped to auth.uid) ---
     console.log('\n8. CROSS-USER ISOLATION');

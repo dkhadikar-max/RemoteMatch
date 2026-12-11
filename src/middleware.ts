@@ -49,7 +49,9 @@ export async function middleware(request: NextRequest) {
   // entire consumer app) is unreachable there. The consumer host serves
   // everything EXCEPT the admin surface — defense in depth, so /admin/** is
   // unreachable on the public domain even if someone guesses a path there.
-  if (onAdminHost && !inAdmin) {
+  // /auth/callback is the one exception: Google sign-in has to return to the
+  // same host it started on for the session cookie to be set there.
+  if (onAdminHost && !inAdmin && pathname !== '/auth/callback') {
     return new NextResponse('Not Found', { status: 404 });
   }
   if (!onAdminHost && inAdmin) {
