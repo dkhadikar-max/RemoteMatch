@@ -466,6 +466,7 @@ export default function LandingPage() {
               <Link href="/feed" className="hover:text-[var(--ink)]">Jobs</Link>
               <Link href="/tracker" className="hover:text-[var(--ink)]">Applications</Link>
               <Link href="/settings" className="hover:text-[var(--ink)]">Profile</Link>
+              <Link href="/privacy" className="hover:text-[var(--ink)]">Privacy Policy</Link>
             </div>
           </div>
 

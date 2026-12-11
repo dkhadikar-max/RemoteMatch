@@ -39,7 +39,7 @@ export function Navbar() {
   // directly on top of that in-page navigation on mobile.
   const isRemoteJobsDirectory = pathname?.startsWith('/remote-jobs') ?? false;
   const isGuideDirectory = pathname?.startsWith('/guide') ?? false;
-  const isPublicRoute = isLanding || isRemoteJobsDirectory || isGuideDirectory;
+  const isPublicRoute = isLanding || isRemoteJobsDirectory || isGuideDirectory || pathname === '/privacy';
 
   // Server-authoritative entitlement. `null` until it resolves AND whenever
   // there is no session — the navbar never renders a fabricated quota/plan.

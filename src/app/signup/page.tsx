@@ -33,6 +33,10 @@ function SignupContent() {
             </Link>
           </p>
         </div>
+
+        <p className="text-center text-sm text-[var(--muted)]">
+          <Link href="/privacy" className="underline hover:text-[var(--ink)]">Privacy Policy</Link>
+        </p>
       </div>
     </div>
   );
