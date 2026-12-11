@@ -11,8 +11,7 @@ import type { ApplySurface, FunnelEventType } from './events';
  * Fire-and-forget by design: a funnel-recording failure must NEVER affect
  * the real flow it's attached to (signup, feed load, swiping). Callers
  * should not await this unless they specifically need the write to
- * complete before an immediate navigation (see VerifyCode.tsx's use for
- * signup_attributed, ahead of its hard window.location.replace).
+ * complete before an immediate navigation.
  */
 export async function recordFunnelEventClient(
   eventType: FunnelEventType,

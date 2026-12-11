@@ -60,7 +60,7 @@ console.log('\n2. Source scan of src/');
   assert(seoFiles.every((f) => !/https:\/\/remotematch\.(com|online)/.test(strip(read(f)))), 'none of them contains a hard-coded origin literal (com or online)');
   const online = hits.length; void online;
   const onlineLits = files.filter((f) => /https:\/\/remotematch\.online/.test(strip(fs.readFileSync(f, 'utf8')))).map((f) => path.relative(ROOT, f).replace(/\\/g, '/')).sort();
-  assert(JSON.stringify(onlineLits) === JSON.stringify(['src/app/admin/login/page.tsx', 'src/app/auth/confirm/route.ts', 'src/lib/site.ts', 'src/lib/translation/deepl-client.ts']), 'the only literal origin strings left are SITE_URL itself and three operational ones (admin login link, auth last-resort redirect, DeepL User-Agent)', onlineLits.join(', '));
+  assert(JSON.stringify(onlineLits) === JSON.stringify(['src/lib/site.ts', 'src/lib/translation/deepl-client.ts']), 'the only literal origin strings left are SITE_URL itself and the DeepL User-Agent', onlineLits.join(', '));
 }
 
 console.log('\n3. Pinned usage counts and exact forms');

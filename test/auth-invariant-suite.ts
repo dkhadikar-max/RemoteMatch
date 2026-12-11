@@ -231,10 +231,10 @@ async function run() {
   }
 
   // ------------------------------------------------------------------
-  // 8. /login?redirect=... is not an open redirect; /auth/confirm stays
+  // 8. /login?redirect=... is not an open redirect; /auth/callback stays
   //    publicly reachable (or the verification flow deadlocks).
   // ------------------------------------------------------------------
-  console.log('\n8. REDIRECT SAFETY + /auth/confirm REACHABILITY');
+  console.log('\n8. REDIRECT SAFETY + /auth/callback REACHABILITY');
   {
     const safe: [string, string][] = [
       ['/feed', '/feed'],
@@ -275,14 +275,14 @@ async function run() {
     assert(craftedRes.status === 200, '/login loads normally even with a crafted external redirect param (no crash, no server-side redirect leak)');
   }
   {
-    // /auth/confirm must never be behind the private-route guard — it's
+    // /auth/callback must never be behind the private-route guard — it's
     // not in PROTECTED_PREFIXES, but confirmed directly here since a
     // regression there would silently deadlock the entire signup flow.
-    const res = await fetch(`${BASE_URL}/auth/confirm`, { redirect: 'manual' });
+    const res = await fetch(`${BASE_URL}/auth/callback`, { redirect: 'manual' });
     const location = res.headers.get('location') || '';
     assert(
       (res.status === 307 || res.status === 302) && location.includes('/login') && !location.includes('redirect='),
-      `/auth/confirm with no token is reachable and redirects to its own error state, not gated by the private-route guard (got ${res.status}, Location: ${location})`
+      `/auth/callback with no code is reachable and redirects to its own error state, not gated by the private-route guard (got ${res.status}, Location: ${location})`
     );
   }
 

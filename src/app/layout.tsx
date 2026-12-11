@@ -2,7 +2,6 @@ import type { Metadata } from 'next';
 import { Figtree } from 'next/font/google';
 import './globals.css';
 import { Navbar } from '@/components/navigation/navbar';
-import { RecoveryRedirect } from '@/components/auth/RecoveryRedirect';
 import { SITE_URL } from '@/lib/site';
 
 // "Organic" design-system typography (imported design: RemoteMatch.dc.html) —
@@ -140,7 +139,6 @@ export default function RootLayout({
         />
       </head>
       <body className="bg-[var(--bg)] text-[var(--ink)] antialiased min-h-screen flex flex-col selection:bg-[var(--red-soft-border)] selection:text-[var(--ink)]">
-        <RecoveryRedirect />
         <Navbar />
         <main className="flex-1 flex flex-col">{children}</main>
       </body>

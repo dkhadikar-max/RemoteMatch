@@ -2,7 +2,7 @@
  * Funnel Instrumentation — Unit 1 EMISSION WIRING verification.
  * ==============================================================================
  * Scope: proves the real API-layer mechanics the four new call sites depend
- * on (src/app/page.tsx, src/components/auth/VerifyCode.tsx,
+ * on (src/app/page.tsx, src/app/auth/callback/route.ts,
  * src/app/feed/page.tsx, src/components/feed/swipe-deck.tsx) — by issuing
  * the EXACT same request shapes those components now send, against real
  * infrastructure with disposable accounts, then reading back the real rows.
@@ -21,7 +21,7 @@
  *
  * Section 4 statically re-reads the actual source of
  * recordFunnelEventClient() to prove its never-throw contract by
- * construction, since that's what src/components/auth/VerifyCode.tsx
+ * construction, since that's what src/app/auth/callback/route.ts
  * relies on to guarantee a funnel-recording failure can never block or
  * fail the real sign-in flow it's attached to.
  *
@@ -81,12 +81,12 @@ async function run() {
     assert(landingSrc.includes("recordFunnelEventClient('landing_viewed'"), 'page.tsx calls recordFunnelEventClient(landing_viewed)');
     assert(/useEffect\(\(\) => {[\s\S]*getOrCreateAnonymousId[\s\S]*}, \[\]\)/.test(landingSrc), 'page.tsx fires it from a mount-only effect ([] deps)');
 
-    const verifySrc = read('src/components/auth/VerifyCode.tsx');
-    const signupIdx = verifySrc.indexOf("recordFunnelEventClient('signup_attributed'");
-    const navIdx = verifySrc.indexOf("window.location.replace('/feed')");
-    assert(signupIdx !== -1 && navIdx !== -1 && signupIdx < navIdx, 'VerifyCode.tsx calls signup_attributed BEFORE the hard navigation, not after (would be cancelled in flight)');
-    assert(/await recordFunnelEventClient\('signup_attributed'/.test(verifySrc), 'the signup_attributed call is awaited, guaranteeing it completes before navigation');
-    assert(verifySrc.indexOf('if (result.success)') < signupIdx, 'signup_attributed only fires on a genuinely successful verifyEmailOtp — never on failure');
+    const callbackSrc = read('src/app/auth/callback/route.ts');
+    assert(/await recordFunnelEvent\('signup_attributed', user\.id/.test(callbackSrc), '/auth/callback records signup_attributed, awaited, with the session user id');
+    assert(callbackSrc.indexOf('if (error || !data.user)') < callbackSrc.indexOf("recordFunnelEvent('signup_attributed'"), 'signup_attributed only after a successful code exchange');
+    assert(/Math\.abs\(signedIn - created\) < 10_000/.test(callbackSrc), 'only a first sign-in (a new account) is attributed');
+    assert(/try \{[\s\S]*recordFunnelEvent\([\s\S]*\} catch/.test(callbackSrc), 'a funnel failure cannot fail the sign-in');
+    assert(/getOrCreateAnonymousId\(\)[\s\S]*document\.cookie/.test(read('src/lib/auth/auth-flow.ts')), 'the anonymous id is carried to the callback in a short-lived cookie');
 
     const feedSrc = read('src/app/feed/page.tsx');
     assert(feedSrc.includes("recordFunnelEventClient('feed_viewed')"), 'feed/page.tsx calls recordFunnelEventClient(feed_viewed)');
@@ -129,7 +129,7 @@ async function run() {
 
     // A real disposable account, standing in for "the same browser completes
     // signup" — the anonymous id is the SAME one localStorage would have
-    // handed VerifyCode.tsx, proving the join is possible in principle; the
+    // handed the sign-in flow, proving the join is possible in principle; the
     // getOrCreateAnonymousId() call itself is proven to return a stable id
     // by the static check above.
     session = await newVerifiedSession();
@@ -206,7 +206,7 @@ async function run() {
     });
     const elapsedMs = Date.now() - start;
     assert(res.status === 401 || res.status === 400, `a malformed/unauthenticated signup_attributed call fails fast with an ordinary HTTP error, not a hang (got ${res.status} in ${elapsedMs}ms)`);
-    assert(elapsedMs < 10000, `failure response returned quickly (${elapsedMs}ms), consistent with VerifyCode.tsx's await never being able to stall the real sign-in flow`);
+    assert(elapsedMs < 10000, `failure response returned quickly (${elapsedMs}ms), consistent with the sign-in flow's await never being able to stall the real sign-in flow`);
   }
 
   finish();

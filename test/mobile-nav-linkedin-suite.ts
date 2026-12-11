@@ -132,8 +132,6 @@ console.log('\n4. The mobile bottom bar is suppressed on public content routes, 
     '/',
     '/login',
     '/signup',
-    '/forgot-password',
-    '/reset-password',
     '/onboarding',
     '/remote-jobs',
     '/remote-jobs/design',
@@ -205,7 +203,7 @@ console.log('\n6. Desktop top nav renders marketing navigation on unauthenticate
 
 console.log('\n7. Desktop top nav on auth pages omits center links and right controls');
 {
-  const authRoutes = ['/login', '/signup', '/forgot-password', '/reset-password'];
+  const authRoutes = ['/login', '/signup'];
   for (const p of authRoutes) {
     const html = render(p);
     assert(desktopCenterNav(html) === null, `${p}: center navigation links omitted`);

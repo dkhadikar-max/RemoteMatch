@@ -26,15 +26,13 @@ function hasAuthCookie(): boolean {
 export function Navbar() {
   const pathname = usePathname();
   const isLanding = pathname === '/';
-  // Auth pages (/login, /signup, /forgot-password, /reset-password) are
+  // Auth pages (/login, /signup) are
   // focused conversion flows reachable with no session — showing the
   // authenticated app's nav (Jobs/Applications/Profile, saves badge, avatar)
   // or mobile bottom bar there is misleading and distracts from the auth task.
   const isAuthPage =
     pathname === '/login' ||
-    pathname === '/signup' ||
-    pathname === '/forgot-password' ||
-    pathname === '/reset-password';
+    pathname === '/signup';
   // The public /remote-jobs SEO directory renders its own in-page category
   // navigation near the bottom of the initial mobile viewport; the fixed
   // app-shortcut bar has been confirmed via measured DOM overlap to sit
