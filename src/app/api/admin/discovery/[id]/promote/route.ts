@@ -18,7 +18,8 @@ import type { DiscoveredCompany } from '@/types/discovery';
  * `reviewedBy` is always the real admin's email — never that function's
  * own hardcoded default.
  */
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   let admin;
   try {
     admin = await getAuthenticatedAdmin(req);

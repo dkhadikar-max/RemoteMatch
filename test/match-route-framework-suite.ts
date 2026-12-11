@@ -39,11 +39,14 @@ const once = (s: string | null) => { if (s === null) return null; try { return d
 function writeProbe() {
   fs.rmSync(PROBE, { recursive: true, force: true });
   fs.mkdirSync(path.join(PROBE, 'app', 'match', '[jobId]'), { recursive: true });
+  // The probe sits inside the repo, and Next 16 picks up the repo's auth middleware for it (every probe request then
+  // 307s to /choose-role). A middleware of its own that matches nothing the probe requests keeps it isolated.
+  fs.writeFileSync(path.join(PROBE, 'middleware.js'), "export function middleware() {}\nexport const config = { matcher: ['/__probe_never'] };\n");
   fs.writeFileSync(path.join(PROBE, 'app', 'layout.js'), 'export default function RootLayout({ children }) { return (<html><body>{children}</body></html>); }\n');
   fs.writeFileSync(path.join(PROBE, 'app', 'match', '[jobId]', 'client.js'),
     "'use client';\nimport { useParams } from 'next/navigation';\nexport default function Client() {\n  const p = useParams();\n  return <pre id=\"client\">{JSON.stringify({ useParamsJobId: p?.jobId })}</pre>;\n}\n");
   fs.writeFileSync(path.join(PROBE, 'app', 'match', '[jobId]', 'page.js'),
-    "import Client from './client';\nexport default function Page({ params }) {\n  return (<div><pre id=\"server\">{JSON.stringify({ serverParamsJobId: params.jobId })}</pre><Client /></div>);\n}\n");
+    "import Client from './client';\nexport default async function Page(props) {\n  const params = await props.params;\n  return (<div><pre id=\"server\">{JSON.stringify({ serverParamsJobId: params.jobId })}</pre><Client /></div>);\n}\n");
 }
 
 async function main() {

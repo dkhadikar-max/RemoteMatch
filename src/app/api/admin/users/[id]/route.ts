@@ -13,7 +13,8 @@ import { queryErrorResponse } from '@/lib/admin/sections';
  *  "User not found" (404) now means the lookup succeeded and matched no row.
  *  A failed query is a 500 — previously every error, including a database
  *  outage, was reported as "User not found." */
-export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     await getAuthenticatedAdmin(req);
   } catch (err) {

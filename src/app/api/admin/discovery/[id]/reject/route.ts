@@ -10,7 +10,8 @@ import { queryErrorResponse } from '@/lib/admin/sections';
 /** POST /api/admin/discovery/[id]/reject — requires a real reason, same
  *  "explicit confirmation server-side, not just client-hidden" requirement
  *  as every other destructive/state-changing admin action. */
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   let admin;
   try {
     admin = await getAuthenticatedAdmin(req);

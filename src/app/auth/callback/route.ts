@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
   const failure = onAdminHost ? '/admin/login?error=signin' : '/login?role=candidate&error=signin';
 
   const code = searchParams.get('code');
-  const supabase = createSupabaseServerClient();
+  const supabase = await createSupabaseServerClient();
   if (!code || !supabase) {
     return NextResponse.redirect(`${origin}${failure}`);
   }
