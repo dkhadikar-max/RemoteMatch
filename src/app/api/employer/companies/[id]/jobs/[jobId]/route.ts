@@ -35,7 +35,8 @@ function toRow(b: Record<string, unknown>) {
   };
 }
 
-export async function GET(req: NextRequest, { params }: { params: { id: string; jobId: string } }) {
+export async function GET(req: NextRequest, props: { params: Promise<{ id: string; jobId: string }> }) {
+  const params = await props.params;
   try { await getAuthenticatedEmployer(req, params.id); }
   catch (err) { return authErrorResponse(err) ?? NextResponse.json({ error: 'Internal error' }, { status: 500 }); }
   const db = getSupabaseAdminClient();
@@ -47,7 +48,8 @@ export async function GET(req: NextRequest, { params }: { params: { id: string; 
   } catch (err) { return queryErrorResponse(err) ?? NextResponse.json({ error: 'Internal error' }, { status: 500 }); }
 }
 
-export async function PATCH(req: NextRequest, { params }: { params: { id: string; jobId: string } }) {
+export async function PATCH(req: NextRequest, props: { params: Promise<{ id: string; jobId: string }> }) {
+  const params = await props.params;
   let employer;
   try { employer = await getAuthenticatedEmployer(req, params.id); }
   catch (err) { return authErrorResponse(err) ?? NextResponse.json({ error: 'Internal error' }, { status: 500 }); }
@@ -65,7 +67,8 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   } catch (err) { return queryErrorResponse(err) ?? NextResponse.json({ error: 'Could not update draft.' }, { status: 500 }); }
 }
 
-export async function POST(req: NextRequest, { params }: { params: { id: string; jobId: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ id: string; jobId: string }> }) {
+  const params = await props.params;
   let employer;
   try { employer = await getAuthenticatedEmployer(req, params.id); }
   catch (err) { return authErrorResponse(err) ?? NextResponse.json({ error: 'Internal error' }, { status: 500 }); }

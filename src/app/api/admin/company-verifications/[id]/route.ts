@@ -9,7 +9,8 @@ import { queryErrorResponse } from '@/lib/admin/sections';
 
 /** GET — the full company record + its company_members rows, so the admin
  *  sees the submitted representative fields alongside the registration. */
-export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     await getAuthenticatedAdmin(req);
   } catch (err) {
@@ -58,7 +59,8 @@ const AUDIT_ACTION: Record<VerificationAction, AdminAuditAction> = {
  * `reason` and is audit-logged with before/after state, mirroring
  * `opportunity_force_expire`'s shape exactly.
  */
-export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
+export async function PATCH(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   let adminAuth;
   try {
     adminAuth = await getAuthenticatedAdmin(req);

@@ -7,7 +7,8 @@ import { must } from '@/lib/supabase/query-helpers';
 import { queryErrorResponse } from '@/lib/admin/sections';
 
 /** GET — the full opportunity record, for safe inspection. */
-export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     await getAuthenticatedAdmin(req);
   } catch (err) {
@@ -37,7 +38,8 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
  * rather than trusting the client's confirmation dialog alone, and
  * audit-logs the real before/after `status`.
  */
-export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
+export async function PATCH(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   let admin;
   try {
     admin = await getAuthenticatedAdmin(req);

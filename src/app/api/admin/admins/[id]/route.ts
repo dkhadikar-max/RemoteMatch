@@ -13,7 +13,8 @@ import { queryErrorResponse } from '@/lib/admin/sections';
  * admin out of itself by mistake — that specific case would need a direct
  * dashboard action, same as bootstrapping the very first admin row.
  */
-export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
+export async function DELETE(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   let revoker;
   try {
     revoker = await getAuthenticatedAdmin(req);

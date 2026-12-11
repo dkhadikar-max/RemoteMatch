@@ -15,7 +15,8 @@ const COMPANY_COLUMNS =
  *  company record plus their own membership row. 404s (never 403) for a
  *  company the caller doesn't belong to, or one that doesn't exist at all —
  *  getAuthenticatedEmployer() doesn't distinguish the two (Phase 1 plan Q7). */
-export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   let employer;
   try {
     employer = await getAuthenticatedEmployer(req, params.id);
@@ -76,7 +77,8 @@ function isValidPatchBody(body: unknown): body is PatchBody {
 
 /** PATCH — edit the cosmetic-only profile fields. Requires `owner` or
  *  `admin` membership; a plain `member` may read (GET) but not write. */
-export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
+export async function PATCH(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   let employer;
   try {
     employer = await getAuthenticatedEmployer(req, params.id);
